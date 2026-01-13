@@ -1,0 +1,4 @@
+# AWS IAM Privilege Escalation Rules Configuration
+# Define known escalation patterns and their risk levels
+
+rules: []
