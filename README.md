@@ -3,7 +3,7 @@
 A security assessment tool that identifies privilege escalation vulnerabilities in AWS IAM configurations. It analyzes users, roles, and policies to detect 22 known attack techniques, calculates risk scores, and generates actionable reports for security teams.
 
 ![Python](https://img.shields.io/badge/python-3.8+-blue)
-![License](https://img.shields.io/badge/license-MIT-green)
+
 ![AWS](https://img.shields.io/badge/AWS-IAM%20Security-orange)
 
 ---
