@@ -15,7 +15,8 @@ from rich.columns import Columns
 from rich.tree import Tree
 from rich import box
 
-from src.scoring import ScoringResult, Severity
+from src.scoring import ScoringResult
+from src.detection import Severity
 
 
 class ConsoleReporter:

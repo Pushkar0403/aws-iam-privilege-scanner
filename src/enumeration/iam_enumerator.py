@@ -150,31 +150,38 @@ class IAMEnumerator:
             return users
 
         for user in raw_users:
-            user_name = user["UserName"]
-            logger.debug(f"Processing user: {user_name}")
+            try:
+                user_name = user.get("UserName") or user.get("Name")
+                if not user_name:
+                    logger.warning(f"Skipping user with missing name. Keys: {list(user.keys())}")
+                    continue
 
-            user_data = {
-                "user_name": user_name,
-                "user_id": user.get("UserId"),
-                "arn": user.get("Arn"),
-                "path": user.get("Path", "/"),
-                "create_date": user.get("CreateDate"),
-                "attached_policies": self._get_user_attached_policies(user_name),
-                "inline_policies": self._get_user_inline_policies(user_name),
-                "groups": self._get_user_groups(user_name),
-                "group_policies": []
-            }
+                logger.debug(f"Processing user: {user_name}")
 
-            # Get policies inherited from groups
-            for group in user_data["groups"]:
-                group_policies = {
-                    "group_name": group["group_name"],
-                    "attached_policies": self._get_group_attached_policies(group["group_name"]),
-                    "inline_policies": self._get_group_inline_policies(group["group_name"])
+                user_data = {
+                    "user_name": user_name,
+                    "user_id": user.get("UserId") or user.get("Id"),
+                    "arn": user.get("Arn"),
+                    "path": user.get("Path", "/"),
+                    "create_date": user.get("CreateDate"),
+                    "attached_policies": self._get_user_attached_policies(user_name),
+                    "inline_policies": self._get_user_inline_policies(user_name),
+                    "groups": self._get_user_groups(user_name),
+                    "group_policies": []
                 }
-                user_data["group_policies"].append(group_policies)
 
-            users.append(user_data)
+                # Get policies inherited from groups
+                for group in user_data["groups"]:
+                    group_policies = {
+                        "group_name": group["group_name"],
+                        "attached_policies": self._get_group_attached_policies(group["group_name"]),
+                        "inline_policies": self._get_group_inline_policies(group["group_name"])
+                    }
+                    user_data["group_policies"].append(group_policies)
+
+                users.append(user_data)
+            except Exception as e:
+                logger.warning(f"Skipping user due to error: {e}. User data: {user}")
 
         logger.info(f"Enumerated {len(users)} users")
         return users
@@ -189,13 +196,21 @@ class IAMEnumerator:
                 UserName=user_name
             )
             for policy in raw_policies:
-                policy_detail = self._get_policy_details(policy["PolicyArn"])
-                policies.append({
-                    "policy_name": policy["PolicyName"],
-                    "policy_arn": policy["PolicyArn"],
-                    "policy_document": policy_detail.get("policy_document"),
-                    "parsed_policy": policy_detail.get("parsed_policy")
-                })
+                try:
+                    policy_arn = policy.get("PolicyArn") or policy.get("Arn")
+                    policy_name = policy.get("PolicyName") or policy.get("Name")
+                    if not policy_arn or not policy_name:
+                        logger.warning(f"Skipping attached policy with missing arn/name for user {user_name}")
+                        continue
+                    policy_detail = self._get_policy_details(policy_arn)
+                    policies.append({
+                        "policy_name": policy_name,
+                        "policy_arn": policy_arn,
+                        "policy_document": policy_detail.get("policy_document"),
+                        "parsed_policy": policy_detail.get("parsed_policy")
+                    })
+                except Exception as e:
+                    logger.warning(f"Skipping attached policy due to error: {e}")
         except ClientError as e:
             self._handle_client_error(e, f"list_attached_user_policies:{user_name}")
 
@@ -240,11 +255,18 @@ class IAMEnumerator:
                 UserName=user_name
             )
             for group in raw_groups:
-                groups.append({
-                    "group_name": group["GroupName"],
-                    "group_id": group.get("GroupId"),
-                    "arn": group.get("Arn")
-                })
+                try:
+                    group_name = group.get("GroupName") or group.get("Name")
+                    if not group_name:
+                        logger.warning(f"Skipping group with missing name for user {user_name}")
+                        continue
+                    groups.append({
+                        "group_name": group_name,
+                        "group_id": group.get("GroupId") or group.get("Id"),
+                        "arn": group.get("Arn")
+                    })
+                except Exception as e:
+                    logger.warning(f"Skipping group due to error: {e}")
         except ClientError as e:
             self._handle_client_error(e, f"list_groups_for_user:{user_name}")
 
@@ -264,13 +286,21 @@ class IAMEnumerator:
                 GroupName=group_name
             )
             for policy in raw_policies:
-                policy_detail = self._get_policy_details(policy["PolicyArn"])
-                policies.append({
-                    "policy_name": policy["PolicyName"],
-                    "policy_arn": policy["PolicyArn"],
-                    "policy_document": policy_detail.get("policy_document"),
-                    "parsed_policy": policy_detail.get("parsed_policy")
-                })
+                try:
+                    policy_arn = policy.get("PolicyArn") or policy.get("Arn")
+                    policy_name = policy.get("PolicyName") or policy.get("Name")
+                    if not policy_arn or not policy_name:
+                        logger.warning(f"Skipping attached policy with missing arn/name for group {group_name}")
+                        continue
+                    policy_detail = self._get_policy_details(policy_arn)
+                    policies.append({
+                        "policy_name": policy_name,
+                        "policy_arn": policy_arn,
+                        "policy_document": policy_detail.get("policy_document"),
+                        "parsed_policy": policy_detail.get("parsed_policy")
+                    })
+                except Exception as e:
+                    logger.warning(f"Skipping attached policy due to error: {e}")
         except ClientError as e:
             self._handle_client_error(e, f"list_attached_group_policies:{group_name}")
 
@@ -326,31 +356,38 @@ class IAMEnumerator:
             return roles
 
         for role in raw_roles:
-            role_name = role["RoleName"]
-            logger.debug(f"Processing role: {role_name}")
+            try:
+                role_name = role.get("RoleName") or role.get("Name")
+                if not role_name:
+                    logger.warning(f"Skipping role with missing name. Keys: {list(role.keys())}")
+                    continue
 
-            # Trust policy is returned URL-encoded
-            trust_policy_raw = role.get("AssumeRolePolicyDocument", {})
-            if isinstance(trust_policy_raw, str):
-                trust_policy_raw = unquote(trust_policy_raw)
+                logger.debug(f"Processing role: {role_name}")
 
-            role_data = {
-                "role_name": role_name,
-                "role_id": role.get("RoleId"),
-                "arn": role.get("Arn"),
-                "path": role.get("Path", "/"),
-                "create_date": role.get("CreateDate"),
-                "description": role.get("Description", ""),
-                "max_session_duration": role.get("MaxSessionDuration", 3600),
-                "trust_policy": trust_policy_raw,
-                "parsed_trust_policy": parse_policy_document(trust_policy_raw),
-                "attached_policies": self._get_role_attached_policies(role_name),
-                "inline_policies": self._get_role_inline_policies(role_name),
-                "is_service_role": self._is_service_role(trust_policy_raw),
-                "assumable_by": self._extract_assumable_principals(trust_policy_raw)
-            }
+                # Trust policy is returned URL-encoded
+                trust_policy_raw = role.get("AssumeRolePolicyDocument", {})
+                if isinstance(trust_policy_raw, str):
+                    trust_policy_raw = unquote(trust_policy_raw)
 
-            roles.append(role_data)
+                role_data = {
+                    "role_name": role_name,
+                    "role_id": role.get("RoleId") or role.get("Id"),
+                    "arn": role.get("Arn"),
+                    "path": role.get("Path", "/"),
+                    "create_date": role.get("CreateDate"),
+                    "description": role.get("Description", ""),
+                    "max_session_duration": role.get("MaxSessionDuration", 3600),
+                    "trust_policy": trust_policy_raw,
+                    "parsed_trust_policy": parse_policy_document(trust_policy_raw),
+                    "attached_policies": self._get_role_attached_policies(role_name),
+                    "inline_policies": self._get_role_inline_policies(role_name),
+                    "is_service_role": self._is_service_role(trust_policy_raw),
+                    "assumable_by": self._extract_assumable_principals(trust_policy_raw)
+                }
+
+                roles.append(role_data)
+            except Exception as e:
+                logger.warning(f"Skipping role due to error: {e}. Role data: {role}")
 
         logger.info(f"Enumerated {len(roles)} roles")
         return roles
@@ -365,13 +402,21 @@ class IAMEnumerator:
                 RoleName=role_name
             )
             for policy in raw_policies:
-                policy_detail = self._get_policy_details(policy["PolicyArn"])
-                policies.append({
-                    "policy_name": policy["PolicyName"],
-                    "policy_arn": policy["PolicyArn"],
-                    "policy_document": policy_detail.get("policy_document"),
-                    "parsed_policy": policy_detail.get("parsed_policy")
-                })
+                try:
+                    policy_arn = policy.get("PolicyArn") or policy.get("Arn")
+                    policy_name = policy.get("PolicyName") or policy.get("Name")
+                    if not policy_arn or not policy_name:
+                        logger.warning(f"Skipping attached policy with missing arn/name for role {role_name}")
+                        continue
+                    policy_detail = self._get_policy_details(policy_arn)
+                    policies.append({
+                        "policy_name": policy_name,
+                        "policy_arn": policy_arn,
+                        "policy_document": policy_detail.get("policy_document"),
+                        "parsed_policy": policy_detail.get("parsed_policy")
+                    })
+                except Exception as e:
+                    logger.warning(f"Skipping attached policy due to error: {e}")
         except ClientError as e:
             self._handle_client_error(e, f"list_attached_role_policies:{role_name}")
 
@@ -495,28 +540,40 @@ class IAMEnumerator:
             return policies
 
         for policy in raw_policies:
-            policy_arn = policy["PolicyArn"]
-            policy_name = policy["PolicyName"]
-            logger.debug(f"Processing policy: {policy_name}")
+            try:
+                # Handle both "PolicyArn" and "Arn" keys
+                policy_arn = policy.get("PolicyArn") or policy.get("Arn")
+                policy_name = policy.get("PolicyName") or policy.get("Name")
 
-            policy_detail = self._get_policy_details(policy_arn)
+                if not policy_arn:
+                    logger.warning(f"Skipping policy with missing ARN. Keys: {list(policy.keys())}")
+                    continue
+                if not policy_name:
+                    logger.warning(f"Skipping policy {policy_arn} with missing name")
+                    continue
 
-            policy_data = {
-                "policy_name": policy_name,
-                "policy_id": policy.get("PolicyId"),
-                "arn": policy_arn,
-                "path": policy.get("Path", "/"),
-                "default_version_id": policy.get("DefaultVersionId"),
-                "attachment_count": policy.get("AttachmentCount", 0),
-                "is_attachable": policy.get("IsAttachable", True),
-                "create_date": policy.get("CreateDate"),
-                "update_date": policy.get("UpdateDate"),
-                "policy_document": policy_detail.get("policy_document"),
-                "parsed_policy": policy_detail.get("parsed_policy"),
-                "attached_to": self._get_policy_attachments(policy_arn)
-            }
+                logger.debug(f"Processing policy: {policy_name}")
 
-            policies.append(policy_data)
+                policy_detail = self._get_policy_details(policy_arn)
+
+                policy_data = {
+                    "policy_name": policy_name,
+                    "policy_id": policy.get("PolicyId") or policy.get("Id"),
+                    "arn": policy_arn,
+                    "path": policy.get("Path", "/"),
+                    "default_version_id": policy.get("DefaultVersionId"),
+                    "attachment_count": policy.get("AttachmentCount", 0),
+                    "is_attachable": policy.get("IsAttachable", True),
+                    "create_date": policy.get("CreateDate"),
+                    "update_date": policy.get("UpdateDate"),
+                    "policy_document": policy_detail.get("policy_document"),
+                    "parsed_policy": policy_detail.get("parsed_policy"),
+                    "attached_to": self._get_policy_attachments(policy_arn)
+                }
+
+                policies.append(policy_data)
+            except Exception as e:
+                logger.warning(f"Skipping policy due to error: {e}. Policy data: {policy}")
 
         logger.info(f"Enumerated {len(policies)} customer-managed policies")
         return policies
@@ -572,18 +629,29 @@ class IAMEnumerator:
         try:
             response = self.iam_client.list_entities_for_policy(PolicyArn=policy_arn)
 
-            attachments["users"] = [
-                {"user_name": u["UserName"], "user_id": u.get("UserId")}
-                for u in response.get("PolicyUsers", [])
-            ]
-            attachments["roles"] = [
-                {"role_name": r["RoleName"], "role_id": r.get("RoleId")}
-                for r in response.get("PolicyRoles", [])
-            ]
-            attachments["groups"] = [
-                {"group_name": g["GroupName"], "group_id": g.get("GroupId")}
-                for g in response.get("PolicyGroups", [])
-            ]
+            for u in response.get("PolicyUsers", []):
+                user_name = u.get("UserName") or u.get("Name")
+                if user_name:
+                    attachments["users"].append({
+                        "user_name": user_name,
+                        "user_id": u.get("UserId") or u.get("Id")
+                    })
+
+            for r in response.get("PolicyRoles", []):
+                role_name = r.get("RoleName") or r.get("Name")
+                if role_name:
+                    attachments["roles"].append({
+                        "role_name": role_name,
+                        "role_id": r.get("RoleId") or r.get("Id")
+                    })
+
+            for g in response.get("PolicyGroups", []):
+                group_name = g.get("GroupName") or g.get("Name")
+                if group_name:
+                    attachments["groups"].append({
+                        "group_name": group_name,
+                        "group_id": g.get("GroupId") or g.get("Id")
+                    })
 
         except ClientError as e:
             self._handle_client_error(e, f"list_entities_for_policy:{policy_arn}")
